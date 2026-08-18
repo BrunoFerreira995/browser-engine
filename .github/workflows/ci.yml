@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: sudo apt-get update && sudo apt-get install --yes clang-format clang-tidy cmake ninja-build libssl-dev zlib1g-dev
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DBROWSER_ENGINE_BUILD_TESTS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Formatting check
+        run: cmake --build build --target format-check
+
+      - name: Static analysis
+        run: cmake --build build --target lint
