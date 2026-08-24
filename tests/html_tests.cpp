@@ -36,5 +36,7 @@ int main() {
 
     const auto malformed = browser::parse_html("<div><span>broken</div></span>");
     assert(!malformed.issues.empty());
+    const auto semantics = browser::parse_html("<p>one<div>two</div><form><p>field<label>Name</label></form>");
+    assert(semantics.issues.size() >= 2U);
     return 0;
 }

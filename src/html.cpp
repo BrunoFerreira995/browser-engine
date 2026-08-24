@@ -87,6 +87,13 @@ bool is_void_element(const std::string& name) {
 
 bool is_raw_text_element(const std::string& name) { return name == "script" || name == "style" || name == "textarea"; }
 
+bool closes_paragraph(const std::string& name) {
+    static const std::set<std::string> paragraph_closers{
+        "address", "article", "aside", "blockquote", "div", "dl", "fieldset", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "menu", "nav", "ol", "p", "pre", "section", "table", "ul"
+    };
+    return paragraph_closers.contains(name);
+}
+
 std::size_t find_closing_tag(const std::string& source, std::size_t start, const std::string& name) {
     for (std::size_t cursor = start; cursor + name.size() + 2U <= source.size(); ++cursor) {
         if (source[cursor] != '<' || source[cursor + 1U] != '/') continue;
@@ -168,8 +175,16 @@ ParseResult parse_html(const std::string& source) {
             parent->children.push_back(std::make_unique<DomNode>(DomNode{NodeType::comment, {}, token.data, {}, parent, {}}));
         } else if (token.type == TokenType::start_tag) {
             if (token.name.empty()) continue; // Doctype and unsupported declarations do not create DOM elements.
-            if (token.name == "p" && parent->name == "p") { open_elements.pop_back(); parent = open_elements.back(); result.issues.push_back({token.offset, "implicitly closed p before p"}); }
+            if (parent->name == "p" && closes_paragraph(token.name)) {
+                open_elements.pop_back();
+                parent = open_elements.back();
+                result.issues.push_back({token.offset, "implicitly closed p before " + token.name});
+            }
             if (token.name == "li" && parent->name == "li") { open_elements.pop_back(); parent = open_elements.back(); result.issues.push_back({token.offset, "implicitly closed li before li"}); }
+            if ((token.name == "dt" || token.name == "dd") && (parent->name == "dt" || parent->name == "dd")) { open_elements.pop_back(); parent = open_elements.back(); result.issues.push_back({token.offset, "implicitly closed definition item before " + token.name}); }
+            if (token.name == "option" && parent->name == "option") { open_elements.pop_back(); parent = open_elements.back(); result.issues.push_back({token.offset, "implicitly closed option before option"}); }
+            if (token.name == "tr" && parent->name == "tr") { open_elements.pop_back(); parent = open_elements.back(); result.issues.push_back({token.offset, "implicitly closed tr before tr"}); }
+            if ((token.name == "td" || token.name == "th") && (parent->name == "td" || parent->name == "th")) { open_elements.pop_back(); parent = open_elements.back(); result.issues.push_back({token.offset, "implicitly closed table cell before " + token.name}); }
             auto node = std::make_unique<DomNode>(DomNode{NodeType::element, token.name, {}, token.attributes, parent, {}});
             DomNode* node_ptr = node.get(); parent->children.push_back(std::move(node));
             if (!token.self_closing && !is_void_element(token.name)) open_elements.push_back(node_ptr);

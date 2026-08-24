@@ -33,6 +33,7 @@ BrowserConfig default_config() { return {}; }
 bool validate_config(const BrowserConfig& config, std::string& error) {
     if (config.user_agent.empty()) { error = "user_agent must not be empty"; return false; }
     if (config.max_response_bytes == 0U) { error = "max_response_bytes must be greater than zero"; return false; }
+    if (config.max_redirects > 100U) { error = "max_redirects must not exceed 100"; return false; }
     if (config.max_dom_depth == 0U) { error = "max_dom_depth must be greater than zero"; return false; }
     if (config.request_timeout_ms <= 0) { error = "request_timeout_ms must be greater than zero"; return false; }
     if (config.max_cookie_bytes == 0U) { error = "max_cookie_bytes must be greater than zero"; return false; }
@@ -64,6 +65,9 @@ bool load_config(const std::filesystem::path& path, BrowserConfig& config, std::
             if (!parse_size(value, config.max_response_bytes)) error = "invalid max_response_bytes";
         } else if (key == "max_dom_depth") {
             if (!parse_size(value, config.max_dom_depth)) error = "invalid max_dom_depth";
+        }
+        else if (key == "max_redirects") {
+            if (!parse_size(value, config.max_redirects)) error = "invalid max_redirects";
         }
         else if (key == "request_timeout_ms") {
             try { config.request_timeout_ms = std::stoi(value); } catch (...) { error = "invalid request_timeout_ms"; }

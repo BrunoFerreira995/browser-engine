@@ -158,12 +158,27 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc > 1 && std::string_view(argv[1]) == "--window") {
+        if (argc != 3) { browser::log(browser::LogLevel::error, "usage: --window <url-or-file>"); return 2; }
+        browser::Navigator navigator(config);
+        if (!navigator.open(argv[2], error)) { browser::log(browser::LogLevel::error, error); return 1; }
         browser::Window window;
         if (!window.run([](const browser::WindowEvent& event) {
-                if (event.type == browser::WindowEventType::expose) browser::log(browser::LogLevel::info, "window exposed");
-                else if (event.type == browser::WindowEventType::resize) browser::log(browser::LogLevel::debug, "window resized");
-                else if (event.type == browser::WindowEventType::close) browser::log(browser::LogLevel::info, "window closed");
-            }, error)) {
+            if (event.type == browser::WindowEventType::expose) browser::log(browser::LogLevel::info, "window exposed");
+            else if (event.type == browser::WindowEventType::resize) browser::log(browser::LogLevel::debug, "window resized");
+            else if (event.type == browser::WindowEventType::close) browser::log(browser::LogLevel::info, "window closed");
+        }, [&navigator](int width, int) {
+            const auto* page = navigator.current();
+            if (page == nullptr) return std::vector<browser::DisplayCommand>{};
+            const auto parsed = browser::parse_html(page->resource.body);
+            const auto styles = browser::compute_styles(*parsed.document, page_styles(navigator, *parsed.document));
+            const auto layout = browser::layout_document(*parsed.document, styles, width);
+            return browser::build_display_list(*layout.root);
+        }, [&navigator](browser::WindowAction action, const std::string& value, std::string& action_error) {
+            if (action == browser::WindowAction::navigate) navigator.open(value, action_error);
+            else if (action == browser::WindowAction::back) navigator.back(action_error);
+            else if (action == browser::WindowAction::forward) navigator.forward(action_error);
+            else if (action == browser::WindowAction::reload) navigator.reload(action_error);
+        }, [&navigator]() { const auto* page = navigator.current(); return page == nullptr ? std::string{} : page->url.to_string(); }, error)) {
             browser::log(browser::LogLevel::error, error);
             return 1;
         }

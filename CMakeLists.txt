@@ -4,6 +4,8 @@ project(browser_engine VERSION 0.1.0 LANGUAGES CXX)
 
 find_package(Threads REQUIRED)
 
+find_program(BROWSER_ENGINE_NODE_EXECUTABLE node)
+
 if(APPLE)
     enable_language(OBJCXX)
 endif()
@@ -48,6 +50,13 @@ add_library(browser_core
 
 target_include_directories(browser_core PUBLIC include)
 target_link_libraries(browser_core PUBLIC Threads::Threads)
+
+if(BROWSER_ENGINE_NODE_EXECUTABLE)
+    target_compile_definitions(browser_core PRIVATE BROWSER_ENGINE_NODE_EXECUTABLE="${BROWSER_ENGINE_NODE_EXECUTABLE}")
+    message(STATUS "Node.js found; standards JavaScript subprocess runtime enabled")
+else()
+    message(STATUS "Node.js not found; restricted JavaScript fallback enabled")
+endif()
 
 find_package(ZLIB QUIET)
 if(ZLIB_FOUND)

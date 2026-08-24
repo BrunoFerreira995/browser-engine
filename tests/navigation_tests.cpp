@@ -25,6 +25,10 @@ int main() {
     assert(url.host == "example.test");
     assert(url.port == 8080);
     assert(url.to_string() == "http://example.test:8080/path?q=1");
+    assert(browser::Url::parse("https://example.test?redirect=1#fragment", url, error));
+    assert(url.host == "example.test");
+    assert(url.path == "/");
+    assert(url.query == "redirect=1");
     assert(browser::Url::parse("file:///tmp/example.html", url, error));
     assert(url.scheme == "file");
     assert(url.path == "/tmp/example.html");

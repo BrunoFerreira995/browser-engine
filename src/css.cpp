@@ -24,6 +24,20 @@ std::vector<std::string> split_whitespace(const std::string& value) {
     return parts;
 }
 
+std::string strip_comments(const std::string& source) {
+    std::string result;
+    std::size_t cursor = 0U;
+    while (cursor < source.size()) {
+        if (cursor + 1U < source.size() && source[cursor] == '/' && source[cursor + 1U] == '*') {
+            const auto end = source.find("*/", cursor + 2U);
+            cursor = end == std::string::npos ? source.size() : end + 2U;
+        } else {
+            result += source[cursor++];
+        }
+    }
+    return result;
+}
+
 CssSelector parse_selector(const std::string& source) {
     CssSelector selector; selector.source = trim(source);
     std::string simple; char pending = ' '; bool saw_space = false;
@@ -74,6 +88,10 @@ std::string attribute_value(const DomNode& node, const std::string& name) {
     return {};
 }
 
+bool has_attribute(const DomNode& node, const std::string& name) {
+    return std::any_of(node.attributes.begin(), node.attributes.end(), [&](const HtmlAttribute& attribute) { return attribute.name == name; });
+}
+
 bool matches_part(const SelectorPart& part, const DomNode& node) {
     if (node.type != NodeType::element) return false;
     return (part.tag.empty() || part.tag == "*" || part.tag == node.name) && (part.id.empty() || part.id == attribute_value(node, "id")) && std::all_of(part.classes.begin(), part.classes.end(), [&](const std::string& value) { return has_class(node, value); });
@@ -98,7 +116,12 @@ void collect_style_rules(const DomNode& node, std::vector<CssRule>& rules, std::
 void collect_stylesheet_hrefs(const DomNode& node, std::vector<std::string>& hrefs) {
     if (node.type == NodeType::element && node.name == "link") {
         const auto rel = split_whitespace(lower(attribute_value(node, "rel")));
-        if (std::find(rel.begin(), rel.end(), "stylesheet") != rel.end()) {
+        const auto type = lower(trim(attribute_value(node, "type")));
+        const auto media = lower(trim(attribute_value(node, "media")));
+        const auto disabled = has_attribute(node, "disabled");
+        const bool css_type = type.empty() || type == "text/css";
+        const bool applicable_media = media.empty() || media == "all" || media == "screen";
+        if (std::find(rel.begin(), rel.end(), "stylesheet") != rel.end() && css_type && applicable_media && !disabled) {
             const auto href = attribute_value(node, "href");
             if (!href.empty()) hrefs.push_back(href);
         }
@@ -144,16 +167,17 @@ void dump_style_node(const DomNode& node, const StyleMap& styles, std::ostringst
 } // namespace
 
 std::vector<CssRule> parse_css(const std::string& source) {
+    const auto clean_source = strip_comments(source);
     std::vector<CssRule> rules; std::size_t cursor = 0U; std::size_t order = 0U;
-    while (cursor < source.size()) {
-        const auto open = source.find('{', cursor); if (open == std::string::npos) break;
-        const auto close = source.find('}', open + 1U); if (close == std::string::npos) break;
-        auto selector_text = trim(source.substr(cursor, open - cursor));
+    while (cursor < clean_source.size()) {
+        const auto open = clean_source.find('{', cursor); if (open == std::string::npos) break;
+        const auto close = clean_source.find('}', open + 1U); if (close == std::string::npos) break;
+        auto selector_text = trim(clean_source.substr(cursor, open - cursor));
         if (selector_text.rfind("@", 0U) == 0U) { cursor = close + 1U; continue; }
         std::size_t start = 0U;
         while (start < selector_text.size()) {
             const auto comma = selector_text.find(',', start); const auto part = selector_text.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
-            auto selector = parse_selector(part); if (!selector.parts.empty()) rules.push_back({std::move(selector), parse_declarations(source.substr(open + 1U, close - open - 1U)), order++});
+            auto selector = parse_selector(part); if (!selector.parts.empty()) rules.push_back({std::move(selector), parse_declarations(clean_source.substr(open + 1U, close - open - 1U)), order++});
             if (comma == std::string::npos) break; start = comma + 1U;
         }
         cursor = close + 1U;

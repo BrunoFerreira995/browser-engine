@@ -16,6 +16,15 @@ int px(const std::string& value, int fallback) {
 
 int edge_value(const std::string& value) { return px(value, 0); }
 
+std::string collapse_whitespace(const std::string& value) {
+    std::string result; bool pending_space = false;
+    for (const auto character : value) {
+        if (std::isspace(static_cast<unsigned char>(character)) != 0) pending_space = true;
+        else { if (pending_space && !result.empty()) result += ' '; result += character; pending_space = false; }
+    }
+    return result;
+}
+
 bool hidden_element(const DomNode& node, const ComputedStyle& style) {
     return style.display == "none" || node.name == "head" || node.name == "style" || node.name == "title" || node.name == "script";
 }
@@ -35,7 +44,10 @@ void layout_children(LayoutBox& parent, const DomNode& node, const StyleMap& sty
             if (inline_x != content_x) cursor_y += line_height;
             inline_x = content_x;
             auto box = make_box(*child, parent.style, styles, content_x, cursor_y, content_width);
-            if (box != nullptr) { cursor_y += box->rect.height; parent.children.push_back(std::move(box)); }
+            if (box != nullptr) {
+                cursor_y += box->rect.height + edge_value(child_style.margin) * 2;
+                parent.children.push_back(std::move(box));
+            }
             line_height = px(parent.style.font_size, 16) + 4;
         } else {
             auto box = make_box(*child, parent.style, styles, inline_x, cursor_y, content_width - (inline_x - content_x));
@@ -50,9 +62,10 @@ void layout_children(LayoutBox& parent, const DomNode& node, const StyleMap& sty
 
 std::unique_ptr<LayoutBox> make_box(const DomNode& node, const ComputedStyle& inherited, const StyleMap& styles, int x, int y, int available_width) {
     if (node.type == NodeType::text) {
-        auto box = std::make_unique<LayoutBox>(); box->node = &node; box->style = inherited; box->text = node.data;
+        auto box = std::make_unique<LayoutBox>(); box->node = &node; box->style = inherited; box->text = collapse_whitespace(node.data);
+        if (box->text.empty()) return nullptr;
         const int font_size = px(inherited.font_size, 16); const int char_width = std::max(1, font_size / 2); const int max_chars = std::max(1, available_width / char_width);
-        const auto length = static_cast<int>(node.data.size()); box->rect = {x, y, std::min(available_width, std::max(char_width, length * char_width)), font_size + 4};
+        const auto length = static_cast<int>(box->text.size()); box->rect = {x, y, std::min(available_width, std::max(char_width, length * char_width)), font_size + 4};
         if (length > max_chars) box->rect.height = ((length + max_chars - 1) / max_chars) * (font_size + 4);
         return box;
     }
@@ -82,7 +95,7 @@ std::unique_ptr<LayoutBox> make_box(const DomNode& node, const ComputedStyle& in
 
 void append_paint(const LayoutBox& box, std::vector<DisplayCommand>& commands) {
     if (box.node != nullptr && box.node->type == NodeType::element && box.style.background_color != "transparent") commands.push_back({PaintType::background, box.rect, box.style.background_color, {}});
-    if (box.node != nullptr && box.node->type == NodeType::text && !box.text.empty()) commands.push_back({PaintType::text, box.rect, box.style.color, box.text});
+    if (box.node != nullptr && box.node->type == NodeType::text && !box.text.empty()) commands.push_back({PaintType::text, box.rect, box.style.color, box.text, px(box.style.font_size, 16)});
     for (const auto& child : box.children) append_paint(*child, commands);
 }
 

@@ -33,4 +33,4 @@ There is no shorthand expansion beyond whole-value margin/padding, no `!importan
 
 ## Next work
 
-Add external stylesheet loading, a fuller selector parser, CSS value types, inheritance and initial-value tables, media-query context, and a cascade diagnostic that reports the winning declaration for each property.
+Add a fuller selector parser, CSS value types, inheritance and initial-value tables, media-query context, and a cascade diagnostic that reports the winning declaration for each property.

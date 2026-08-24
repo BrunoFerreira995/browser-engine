@@ -10,6 +10,10 @@ int main() {
     auto config = browser::default_config();
     assert(browser::validate_config(config, error));
 
+    config.max_redirects = 101;
+    assert(!browser::validate_config(config, error));
+    config.max_redirects = 5;
+
     config.request_timeout_ms = 0;
     assert(!browser::validate_config(config, error));
 

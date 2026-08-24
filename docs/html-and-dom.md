@@ -38,4 +38,4 @@ The parser now covers the core insertion-mode and character-reference paths, but
 
 ## Next work
 
-Add the remaining specialized modes, `<template>` handling, source-location ranges, DOM mutation APIs, and standards-test fixtures. Then connect stylesheets and computed styles to the DOM.
+Add the remaining specialized modes, `<template>` handling, source-location ranges, DOM mutation APIs, and standards-test fixtures.

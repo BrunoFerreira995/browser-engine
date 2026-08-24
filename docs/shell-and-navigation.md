@@ -31,7 +31,7 @@ Paths without a scheme are converted to normalized `file:` URLs. Supported schem
 - HTTP responses are bounded and parsed as a status line plus body. The loader follows up to five redirects, resolves absolute and relative `Location` values, honors `Content-Length`, decodes chunked transfer bodies and trailers, handles interim/no-body statuses, and preserves `Content-Type`. When zlib is available it advertises and decodes gzip/deflate content; otherwise compressed responses fail explicitly.
 - Starting a new navigation marks the previous load as canceled. File and socket reads check that token and canceled work cannot commit stale history.
 - DNS uses `AI_ADDRCONFIG`, a deadline, an isolated resolver task, and categorized `[dns]`, `[timeout]`, and `[cancelled]` errors. Socket and TLS failures use corresponding `[connect]`, `[http]`, and `[tls]` categories.
-- TLS read diagnostics distinguish timeout, abrupt peer close without `close_notify`, and OpenSSL protocol errors. A real-site failure can still be caused by local DNS, firewall, proxy, or certificate-store configuration.
+- TLS tolerates the common HTTP pattern of ending a response with TCP close instead of TLS `close_notify`; incomplete framed responses still fail. Other TLS read diagnostics distinguish timeout and protocol errors. A real-site failure can still be caused by local DNS, firewall, proxy, or certificate-store configuration.
 
 ## Next work
 

@@ -16,4 +16,4 @@ Form controls are discovered from the current document, focus advances with `tab
 
 External stylesheets are loaded through the navigation resource policy before style computation. Missing or unsupported stylesheets produce a warning and do not abort the document layout.
 
-Form submission, editable values, focus rings, keyboard events, labels, validation, and controls backed by native widgets remain future work.
+Native focus rings and platform keyboard events, labels, validation, and controls backed by native widgets remain future work.

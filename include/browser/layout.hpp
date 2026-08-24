@@ -30,6 +30,7 @@ struct DisplayCommand {
     Rect rect;
     std::string color;
     std::string text;
+    int font_size{16};
 };
 
 LayoutResult layout_document(const DomNode& document, const StyleMap& styles, int viewport_width);

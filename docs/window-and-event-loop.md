@@ -5,10 +5,10 @@ The browser now has a platform window boundary and event-loop entry point. On ma
 ## Run the native window
 
 ```sh
-./build/browser-engine --window
+./build/browser-engine --window tests/fixtures/index.html
 ```
 
-Close the window using its native close control. The event handler currently reports expose, resize, and close events to the logger. The window is intentionally blank until the display-list renderer is connected.
+Close the window using its native close control. The macOS view loads the requested file or URL, parses HTML, applies inline and external CSS, computes layout, and draws the resulting backgrounds and text. The toolbar provides an address field plus back, forward, and reload controls. Resizing recomputes the display list for the new viewport width.
 
 ## Interface
 
@@ -16,4 +16,4 @@ Close the window using its native close control. The event handler currently rep
 
 ## Limitations
 
-The macOS backend does not yet draw the display list, forward mouse/keyboard events, or provide a browser toolbar. Non-macOS builds return a diagnostic from `--window` rather than pretending to provide a native surface.
+The macOS backend currently draws backgrounds and text only; links and form controls are not yet clickable in the native view. Non-macOS builds return a diagnostic from `--window` rather than pretending to provide a native surface.

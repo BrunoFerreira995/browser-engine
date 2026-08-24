@@ -57,6 +57,10 @@ std::string url_encode(const std::string& value) {
 
 bool is_redirect(int status) { return status == 301 || status == 302 || status == 303 || status == 307 || status == 308; }
 
+std::string categorized(const std::string& category, const std::string& message) {
+    return "[" + category + "] " + message;
+}
+
 bool parse_size(const std::string& value, std::size_t& result, int base = 10) {
     try { std::size_t used = 0U; result = std::stoull(value, &used, base); return used == value.size(); }
     catch (...) { return false; }
@@ -115,9 +119,9 @@ bool read_file(const Url& url, Resource& resource, std::size_t limit, const Navi
     while (input.read(buffer, sizeof(buffer)) || input.gcount() > 0) {
         if (token->load()) { error = "[cancelled] navigation canceled"; return false; }
         resource.body.append(buffer, static_cast<std::size_t>(input.gcount()));
-        if (resource.body.size() > limit) { error = "resource exceeds max_response_bytes"; return false; }
+        if (resource.body.size() > limit) { error = categorized("limit", "resource exceeds max_response_bytes"); return false; }
     }
-    if (resource.body.size() > limit) { error = "resource exceeds max_response_bytes"; return false; }
+    if (resource.body.size() > limit) { error = categorized("limit", "resource exceeds max_response_bytes"); return false; }
     resource.status = 200;
     resource.content_type = "text/html";
     return true;
@@ -126,7 +130,7 @@ bool read_file(const Url& url, Resource& resource, std::size_t limit, const Navi
 bool read_http(const Url& url, int& status, HeaderMap& headers, std::string& body, const BrowserConfig& config, const Navigator::CancellationToken& token, std::string& error) {
     const bool secure = url.scheme == "https";
 #if !defined(BROWSER_ENGINE_HAS_OPENSSL)
-    if (secure) { error = "HTTPS requires OpenSSL; no TLS backend is available"; return false; }
+    if (secure) { error = categorized("tls", "HTTPS requires OpenSSL; no TLS backend is available"); return false; }
 #endif
     const auto port = std::to_string(url.port);
     std::vector<ResolvedAddress> addresses;
@@ -142,18 +146,21 @@ bool read_http(const Url& url, int& status, HeaderMap& headers, std::string& bod
         if (connect(socket_fd, reinterpret_cast<const sockaddr*>(&address.address), address.length) == 0) break;
         close(socket_fd); socket_fd = -1;
     }
-    if (socket_fd < 0) { error = "[connect] could not connect to " + url.host; return false; }
+    if (socket_fd < 0) { error = categorized("connect", "could not connect to " + url.host); return false; }
 #if defined(BROWSER_ENGINE_HAS_OPENSSL)
     SSL_CTX* ssl_context = nullptr;
     SSL* ssl = nullptr;
     if (secure) {
         ssl_context = SSL_CTX_new(TLS_client_method());
-        if (ssl_context == nullptr || SSL_CTX_set_default_verify_paths(ssl_context) != 1) { if (ssl_context != nullptr) SSL_CTX_free(ssl_context); close(socket_fd); error = "TLS certificate store is unavailable"; return false; }
+        if (ssl_context == nullptr || SSL_CTX_set_default_verify_paths(ssl_context) != 1) { if (ssl_context != nullptr) SSL_CTX_free(ssl_context); close(socket_fd); error = categorized("tls", "certificate store is unavailable"); return false; }
+        // HTTP commonly uses a TCP close as the response terminator without a TLS close_notify.
+        // OpenSSL 3 otherwise reports that normal end-of-response as UNEXPECTED_EOF.
+        SSL_CTX_set_options(ssl_context, SSL_OP_IGNORE_UNEXPECTED_EOF);
         SSL_CTX_set_verify(ssl_context, SSL_VERIFY_PEER, nullptr);
         ssl = SSL_new(ssl_context);
         X509_VERIFY_PARAM* verify_parameters = ssl == nullptr ? nullptr : SSL_get0_param(ssl);
-        if (ssl == nullptr || SSL_set_tlsext_host_name(ssl, url.host.c_str()) != 1 || X509_VERIFY_PARAM_set1_host(verify_parameters, url.host.c_str(), 0) != 1 || SSL_set_fd(ssl, socket_fd) != 1 || SSL_connect(ssl) != 1) { if (ssl != nullptr) SSL_free(ssl); SSL_CTX_free(ssl_context); close(socket_fd); error = "TLS handshake failed"; return false; }
-        if (SSL_get_verify_result(ssl) != X509_V_OK) { SSL_shutdown(ssl); SSL_free(ssl); SSL_CTX_free(ssl_context); close(socket_fd); error = "TLS certificate validation failed"; return false; }
+        if (ssl == nullptr || SSL_set_tlsext_host_name(ssl, url.host.c_str()) != 1 || X509_VERIFY_PARAM_set1_host(verify_parameters, url.host.c_str(), 0) != 1 || SSL_set_fd(ssl, socket_fd) != 1 || SSL_connect(ssl) != 1) { if (ssl != nullptr) SSL_free(ssl); SSL_CTX_free(ssl_context); close(socket_fd); error = categorized("tls", "handshake failed"); return false; }
+        if (SSL_get_verify_result(ssl) != X509_V_OK) { SSL_shutdown(ssl); SSL_free(ssl); SSL_CTX_free(ssl_context); close(socket_fd); error = categorized("tls", "certificate validation failed"); return false; }
     }
 #endif
     std::string request = "GET " + url.path + (url.query.empty() ? "" : "?" + url.query) + " HTTP/1.1\r\nHost: " + url.host + "\r\nConnection: close\r\nUser-Agent: " + config.user_agent + "\r\n";
@@ -217,7 +224,7 @@ bool read_http(const Url& url, int& status, HeaderMap& headers, std::string& bod
 #endif
         if (received <= 0) break;
         response.append(buffer, static_cast<std::size_t>(received));
-        if (response.size() > config.max_response_bytes + 65536U) { close(socket_fd); error = "[http] HTTP response exceeds max_response_bytes"; return false; }
+        if (response.size() > config.max_response_bytes && response.size() - config.max_response_bytes > 65536U) { close(socket_fd); error = categorized("limit", "HTTP response exceeds max_response_bytes"); return false; }
     }
 #if defined(BROWSER_ENGINE_HAS_OPENSSL)
     if (ssl != nullptr) { SSL_shutdown(ssl); SSL_free(ssl); SSL_CTX_free(ssl_context); }
@@ -278,20 +285,35 @@ bool read_http(const Url& url, int& status, HeaderMap& headers, std::string& bod
         if (!decode_content_body(body, content_encoding, decoded, config.max_response_bytes, error)) return false;
         body = std::move(decoded);
     }
-    if (body.size() > config.max_response_bytes) { error = "resource exceeds max_response_bytes"; return false; }
+    if (body.size() > config.max_response_bytes) { error = categorized("limit", "resource exceeds max_response_bytes"); return false; }
     return true;
 }
 
 bool resolve_redirect(const Url& current, const std::string& location, Url& resolved, std::string& error) {
-    if (location.find("://") != std::string::npos || location.rfind("file:", 0U) == 0U) return Url::parse(location, resolved, error);
+    const auto target = trim(location);
+    if (target.empty()) { error = categorized("redirect", "Location is empty"); return false; }
+    if (target.find("://") != std::string::npos || target.rfind("file:", 0U) == 0U) {
+        if (!Url::parse(target, resolved, error)) { error = categorized("redirect", error); return false; }
+        return true;
+    }
     if (current.scheme == "file") { const auto base = std::filesystem::path(current.path).parent_path(); return Url::parse((base / location).lexically_normal().string(), resolved, error); }
     if (current.scheme != "http" && current.scheme != "https") { error = "relative redirect from non-HTTP URL"; return false; }
     std::string base = current.scheme + "://" + current.host;
     const auto default_port = current.scheme == "https" ? 443 : 80;
     if (current.port != default_port) base += ":" + std::to_string(current.port);
-    if (!location.empty() && location.front() == '/') return Url::parse(base + location, resolved, error);
+    if (target.rfind("//", 0U) == 0U) return Url::parse(current.scheme + ":" + target, resolved, error);
+    if (target.front() == '/') return Url::parse(base + target, resolved, error);
+    if (target.front() == '?') return Url::parse(base + current.path + target, resolved, error);
+    if (target.front() == '#') {
+        resolved = current;
+        return true;
+    }
     const auto slash = current.path.rfind('/');
-    return Url::parse(base + (slash == std::string::npos ? "/" : current.path.substr(0, slash + 1U)) + location, resolved, error);
+    if (!Url::parse(base + (slash == std::string::npos ? "/" : current.path.substr(0, slash + 1U)) + target, resolved, error)) {
+        error = categorized("redirect", error);
+        return false;
+    }
+    return true;
 }
 } // namespace
 
@@ -326,7 +348,7 @@ bool decode_chunked_body(const std::string& encoded, std::string& decoded, std::
 bool decode_content_body(const std::string& encoded, const std::string& content_encoding, std::string& decoded, std::size_t max_output_bytes, std::string& error) {
     const auto encoding = lower(trim(content_encoding));
     if (encoding.empty() || encoding == "identity") {
-        if (encoded.size() > max_output_bytes) { error = "decoded content exceeds max_response_bytes"; return false; }
+        if (encoded.size() > max_output_bytes) { error = categorized("limit", "decoded content exceeds max_response_bytes"); return false; }
         decoded = encoded;
         return true;
     }
@@ -344,7 +366,7 @@ bool decode_content_body(const std::string& encoded, const std::string& content_
         stream.next_out = reinterpret_cast<Bytef*>(buffer); stream.avail_out = sizeof(buffer);
         result = inflate(&stream, Z_NO_FLUSH);
         const auto produced = sizeof(buffer) - stream.avail_out;
-        if (decoded.size() + produced > max_output_bytes) { inflateEnd(&stream); error = "decoded content exceeds max_response_bytes"; return false; }
+        if (decoded.size() + produced > max_output_bytes) { inflateEnd(&stream); error = categorized("limit", "decoded content exceeds max_response_bytes"); return false; }
         decoded.append(buffer, produced);
     }
     inflateEnd(&stream);
@@ -372,17 +394,27 @@ void Navigator::finish_navigation(const CancellationToken& token) {
 }
 
 bool Navigator::load(Url& url, Resource& resource, std::string& error, const CancellationToken& token) const {
-    if (token->load()) { error = "navigation cancelled"; return false; }
-    if (url.scheme == "file") return config_.allow_file_urls && read_file(url, resource, config_.max_response_bytes, token, error);
+    if (token->load()) { error = categorized("cancelled", "navigation canceled"); return false; }
+    if (url.scheme == "file") {
+        if (!config_.allow_file_urls) { error = categorized("policy", "file URLs are disabled"); return false; }
+        if (!read_file(url, resource, config_.max_response_bytes, token, error)) {
+            if (error.rfind("[", 0U) != 0U) error = categorized("file", error);
+            return false;
+        }
+        return true;
+    }
     if (url.scheme == "http" || url.scheme == "https") {
-        for (int redirect_count = 0; redirect_count <= 5; ++redirect_count) {
+        for (std::size_t redirect_count = 0; redirect_count <= config_.max_redirects; ++redirect_count) {
             int status = 0; HeaderMap headers; std::string body;
-            if (!read_http(url, status, headers, body, config_, token, error)) return false;
-            if (token->load()) { error = "navigation cancelled"; return false; }
+            if (!read_http(url, status, headers, body, config_, token, error)) {
+                if (error.rfind("[", 0U) != 0U) error = categorized("http", error);
+                return false;
+            }
+            if (token->load()) { error = categorized("cancelled", "navigation canceled"); return false; }
             if (is_redirect(status)) {
-                if (redirect_count == 5) { error = "too many HTTP redirects"; return false; }
+                if (redirect_count == config_.max_redirects) { error = categorized("redirect", "too many HTTP redirects"); return false; }
                 const auto location = headers.find("location");
-                if (location == headers.end() || location->second.empty()) { error = "redirect response is missing Location"; return false; }
+                if (location == headers.end() || trim(location->second).empty()) { error = categorized("redirect", "redirect response is missing Location"); return false; }
                 Url next;
                 if (!resolve_redirect(url, location->second, next, error)) return false;
                 url = std::move(next); continue;
@@ -394,12 +426,12 @@ bool Navigator::load(Url& url, Resource& resource, std::string& error, const Can
             return true;
         }
     }
-    error = "unsupported URL scheme: " + url.scheme; return false;
+    error = categorized("url", "unsupported URL scheme: " + url.scheme); return false;
 }
 
 bool Navigator::open(const std::string& input, std::string& error) {
     const auto token = begin_navigation();
-    Url url; if (!Url::parse(input, url, error)) { finish_navigation(token); return false; }
+    Url url; if (!Url::parse(input, url, error)) { error = categorized("url", error); finish_navigation(token); return false; }
     Resource resource; if (!load(url, resource, error, token)) { finish_navigation(token); return false; }
     std::lock_guard lock(navigation_mutex_);
     if (token->load()) { error = "navigation cancelled"; if (active_navigation_ == token) active_navigation_.reset(); return false; }

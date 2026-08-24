@@ -25,5 +25,9 @@ int main() {
     const auto external = browser::parse_html("<link rel='stylesheet' href='theme.css'><p>External</p>");
     const auto hrefs = browser::stylesheet_hrefs(*external.document);
     assert(hrefs.size() == 1U && hrefs[0] == "theme.css");
+    const auto links = browser::parse_html("<link rel='icon stylesheet' type='text/css' href='ok.css'><link rel='stylesheet' type='text/plain' href='no.css'><link rel='stylesheet' media='print' href='print.css'><link rel='stylesheet' disabled href='disabled.css'>");
+    const auto filtered_hrefs = browser::stylesheet_hrefs(*links.document);
+    assert(filtered_hrefs.size() == 1U && filtered_hrefs[0] == "ok.css");
+    assert(browser::parse_css("/* reset */ p { color: red; /* keep */ margin: 2px; }").size() == 1U);
     return 0;
 }

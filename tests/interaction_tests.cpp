@@ -26,15 +26,26 @@ int main() {
     assert(browser::scroll_by(state, 500, 100, 300) == 200);
     assert(browser::scroll_by(state, -500, 100, 300) == 0);
 
-    const auto form_document = browser::parse_html("<form method='post'><input name='q' value='hello'></form>");
+    const auto form_document = browser::parse_html("<form method='post'><input type='hidden' name='token' value='abc'><input name='q' value='hello'><input type='checkbox' name='remember' value='yes' checked><select name='mode'><option value='quick' selected>Quick</option></select><input name='disabled' disabled></form>");
     auto form = browser::FormSession::from_document(*form_document.document);
     assert(!form.empty());
+    assert(form.insert_text("no focus") == false);
+    assert(form.focus_next());
     assert(form.insert_text(" world"));
     assert(form.backspace());
     assert(form.focus_next());
     assert(!form.submit(navigator, error));
     assert(error.find("GET") != std::string::npos);
+
+    const auto submitted = std::filesystem::temp_directory_path() / "browser-engine-interaction-submitted.html";
+    std::ofstream(submitted) << "<p>submitted</p>";
+    const auto get_document = browser::parse_html("<form method='get' action='" + submitted.string() + "'><input type='hidden' name='token' value='abc'><input name='q' value='hello'><input type='checkbox' name='remember' value='yes' checked><select name='mode'><option value='quick' selected>Quick</option></select></form>");
+    auto get_form = browser::FormSession::from_document(*get_document.document);
+    assert(get_form.focus_next());
+    assert(get_form.submit(navigator, error));
+    assert(navigator.current()->resource.body.find("submitted") != std::string::npos);
     std::filesystem::remove(source);
     std::filesystem::remove(destination);
+    std::filesystem::remove(submitted);
     return 0;
 }

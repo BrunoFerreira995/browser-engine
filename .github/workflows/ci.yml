@@ -20,7 +20,7 @@ jobs:
       - name: Build
         run: cmake --build build --parallel
 
-      - name: Test
+      - name: Deterministic tests (no public network)
         run: ctest --test-dir build --output-on-failure
 
       - name: Formatting check

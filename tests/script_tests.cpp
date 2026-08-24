@@ -12,6 +12,12 @@ int main() {
     for (const auto& attribute : parsed.document->children[0]->children[0]->attributes) if (attribute.name == "value" && attribute.value == "google") value_updated = true;
     assert(value_updated);
 
+    auto standards = browser::parse_html("<input id='result'><script>let value = 'go'; value += 'ogle'; document.querySelector('#result').value = value;</script>");
+    const auto standards_result = browser::execute_document_scripts(*standards.document, navigator);
+    assert(standards_result.success);
+    auto* result_node = standards.document->children[0].get();
+    assert(result_node->attributes.back().value == "google");
+
     auto blocked = browser::parse_html("<script>fetch('https://example.com')</script>");
     const auto blocked_result = browser::execute_document_scripts(*blocked.document, navigator);
     assert(!blocked_result.success);

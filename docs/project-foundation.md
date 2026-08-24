@@ -31,7 +31,7 @@ OpenSSL is used for HTTPS when available and is required by the CI environment. 
 ./build/browser-engine --fixture tests/fixtures/index.html
 ```
 
-The shell currently loads and previews resources; it does not claim to render HTML yet. The navigation layer reuses the configuration boundary and keeps resource loading separate from the future parser and renderer.
+The shell loads and previews resources, while the macOS window path renders parsed HTML through the CSS, layout, and display-list pipeline. The navigation layer reuses the configuration boundary and keeps resource loading separate from platform drawing.
 
 ## Boundaries
 

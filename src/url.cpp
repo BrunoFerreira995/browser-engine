@@ -35,11 +35,15 @@ bool Url::parse(const std::string& input, Url& url, std::string& error) {
     url = Url{};
     url.scheme = lower(input.substr(0, scheme_end));
     const auto authority_start = scheme_end + 3U;
-    const auto path_start = input.find('/', authority_start);
+    const auto path_start = input.find_first_of("/?#", authority_start);
     const auto authority = input.substr(authority_start, path_start == std::string::npos ? std::string::npos : path_start - authority_start);
     if (url.scheme == "file") {
         url.host = authority;
-        url.path = percent_decode(path_start == std::string::npos ? "/" : input.substr(path_start));
+        const auto target = path_start == std::string::npos ? "/" : input.substr(path_start);
+        const auto fragment_start = target.find('#');
+        const auto without_fragment = target.substr(0, fragment_start);
+        url.path = percent_decode(without_fragment.empty() || without_fragment.front() == '?' ? "/" : without_fragment.substr(0, without_fragment.find('?')));
+        if (url.path.empty()) url.path = "/";
         return true;
     }
     if (authority.empty()) { error = "URL host is empty"; return false; }
@@ -51,9 +55,11 @@ bool Url::parse(const std::string& input, Url& url, std::string& error) {
     } else url.host = authority;
     if (url.host.empty()) { error = "URL host is empty"; return false; }
     const auto target = path_start == std::string::npos ? "/" : input.substr(path_start);
-    const auto query_start = target.find('?');
-    url.path = query_start == std::string::npos ? target : target.substr(0, query_start);
-    url.query = query_start == std::string::npos ? "" : target.substr(query_start + 1U);
+    const auto fragment_start = target.find('#');
+    const auto without_fragment = target.substr(0, fragment_start);
+    const auto query_start = without_fragment.find('?');
+    url.path = query_start == std::string::npos ? without_fragment : without_fragment.substr(0, query_start);
+    url.query = query_start == std::string::npos ? "" : without_fragment.substr(query_start + 1U);
     if (url.path.empty()) url.path = "/";
     if (url.port == 0) url.port = url.scheme == "https" ? 443 : 80;
     return true;

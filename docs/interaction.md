@@ -1,6 +1,6 @@
 # Interaction
 
-The interaction phase connects input coordinates to the layout tree. It supports hit-testing, link activation, basic hover/focus reporting, and bounded scrolling in the command-line shell.
+The interaction phase connects input coordinates to the layout tree. It supports hit-testing, link activation, hover/focus reporting, bounded scrolling, and CLI form editing/submission.
 
 ## Commands
 
@@ -25,8 +25,8 @@ Coordinates are viewport coordinates. The layout tree uses document coordinates;
 
 ## Limitations
 
-There is no native window event backend, pointer capture, keyboard event queue, form activation, tab order, focus ring, horizontal scrolling, or persistent hover state across rendered frames. Fragment navigation and JavaScript event handlers are also deferred.
+There is no native window event backend, pointer capture, keyboard event queue, focus ring, horizontal scrolling, or persistent hover state across rendered frames. Fragment navigation and JavaScript event handlers are also deferred.
 
 ## Next work
 
-Add a platform event adapter, keyboard navigation and tab order, focus/hover style state, form controls, scrolling display transforms, and accessibility-facing interaction semantics.
+Add a platform event adapter, focus/hover style state, scrolling display transforms, and accessibility-facing interaction semantics.

@@ -9,6 +9,7 @@ namespace browser {
 struct BrowserConfig {
     std::string user_agent{"browser-engine/0.1"};
     std::size_t max_response_bytes{4U * 1024U * 1024U};
+    std::size_t max_redirects{5U};
     std::size_t max_dom_depth{256U};
     int request_timeout_ms{5000};
     bool allow_file_urls{true};

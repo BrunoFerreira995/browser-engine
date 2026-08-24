@@ -20,7 +20,14 @@ std::string link_target(const LayoutBox* box);
 bool activate_at(const LayoutBox& root, int x, int viewport_y, int scroll_y, Navigator& navigator, std::string& error);
 int scroll_by(InteractionState& state, int delta, int viewport_height, int content_height);
 
-struct FormField { std::string name; std::string type; std::string value; };
+struct FormField {
+    std::string name;
+    std::string type;
+    std::string value;
+    bool focusable{true};
+    bool successful{true};
+    bool readonly{false};
+};
 
 class FormSession {
 public:
@@ -37,6 +44,7 @@ private:
     std::string method_{"get"};
     std::vector<FormField> fields_;
     std::size_t focused_{0};
+    bool has_focus_{false};
 };
 
 } // namespace browser

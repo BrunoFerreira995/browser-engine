@@ -1,6 +1,6 @@
 # JavaScript sandbox
 
-The browser includes a restricted script sandbox for the controlled Google milestone. It is not a general JavaScript engine.
+The browser runs page scripts in an optional Node.js/V8 child process when Node.js is available. This provides standard JavaScript language semantics without placing the runtime in the browser process. Builds without Node.js retain the restricted fallback interpreter.
 
 ## Supported operations
 
@@ -24,8 +24,8 @@ browser> script
 
 ## Security boundary
 
-Scripts cannot access native APIs, filesystem, cookies, network primitives, `fetch`, `XMLHttpRequest`, `eval`, modules, `require`, process APIs, or WebAssembly. Unsupported statements fail with a categorized `[script]` error. Scripts are not executed automatically during navigation yet.
+The child runtime receives only `document.querySelector`, `window.location`, and `console.log` capabilities. DOM mutations and navigations are returned over a narrow parent-process protocol; native pointers and the `Navigator` object never cross the boundary. The parent rejects network, filesystem, process, module, dynamic-code, and WebAssembly capabilities before execution. Each script runs in a fresh process with a one-second VM budget and a three-second parent timeout. Scripts are not executed automatically during navigation yet.
 
 ## Limitations
 
-There are no general expressions, functions, event handlers, timers, promises, DOM creation, or full JavaScript semantics. Replace this restricted interpreter with a maintained standards-compliant runtime only after defining a stronger process and capability sandbox.
+The browser API surface is intentionally much smaller than a full web platform: there are no DOM creation APIs, event handlers, timers, promises, storage, or layout hooks. Native platform sandboxing and site isolation remain future hardening work.

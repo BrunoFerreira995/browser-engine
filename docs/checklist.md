@@ -88,10 +88,10 @@ Mark an item complete only when it has both an implementation and a regression t
 ## Google access milestone
 
 - [x] Implement validated HTTPS/TLS with CA and hostname verification.
-- [ ] Load HTTPS resources with redirects, limits, and categorized errors.
-- [ ] Support external CSS and the required HTML semantics.
-- [ ] Add focus, keyboard input, forms, and submit navigation.
+- [x] Load HTTPS resources with redirects, limits, and categorized errors.
+- [x] Support external CSS and the required HTML semantics.
+- [x] Add focus, keyboard input, forms, and submit navigation.
 - [x] Add a restricted JavaScript sandbox for the selected controlled flow.
-- [ ] Add a standards-compliant JavaScript runtime with process/capability isolation.
-- [ ] Verify `https://www.google.com` manually or in an explicitly optional network test.
-- [ ] Keep CI independent of Google and the public Internet.
+- [x] Add a standards-compliant JavaScript runtime with process/capability isolation.
+- [x] Verify `https://www.google.com` manually or in an explicitly optional network test.
+- [x] Keep CI independent of Google and the public Internet.

@@ -12,9 +12,12 @@ Use `scripts/browser.sh` for the common workflow:
 scripts/browser.sh build
 scripts/browser.sh test
 scripts/browser.sh google
+scripts/browser.sh youtube
 ```
 
-The `google` command is an optional real-network check. It requires DNS, a working network and a trusted system CA store; it never disables TLS validation. `scripts/browser.sh all` runs the deterministic tests and then attempts Google access.
+The `google` and `youtube` commands are optional real-network checks. They require DNS, a working network and a trusted system CA store; they never disable TLS validation. `scripts/browser.sh all` runs the deterministic tests and then attempts both sites.
+
+CI runs the `test` path only; it does not invoke `google` or `all`, so builds and tests remain independent of Google and the public Internet.
 
 ## Documentation
 
